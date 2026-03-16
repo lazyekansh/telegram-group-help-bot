@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Group {
+  id          String    @id
+  title       String
+  username    String?
+  memberCount Int       @default(0)
+  isActive    Boolean   @default(true)
+  isBanned    Boolean   @default(false)
+  bannedAt    DateTime?
+  bannedBy    String?
+  banReason   String?
+  joinedAt    DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  welcomeEnabled    Boolean @default(true)
+  welcomeMessage    String?
+  antiLinksEnabled  Boolean @default(false)
+  maxWarns          Int     @default(3)
+
+  commandLogs  CommandLog[]
+  warns        Warn[]
+  bannedWords  BannedWord[]
+  mutes        Mute[]
+  bans         Ban[]
+}
+
+model User {
+  id        String   @id
+  username  String?
+  firstName String
+  lastName  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  commandLogs CommandLog[]
+  warns       Warn[]
+  mutes       Mute[]
+  bans        Ban[]
+  globalAdmin GlobalAdmin?
+}
+
+model GlobalAdmin {
+  id      String   @id @default(cuid())
+  userId  String   @unique
+  addedBy String
+  addedAt DateTime @default(now())
+  user    User     @relation(fields: [userId], references: [id])
+}
+
+model Warn {
+  id        String   @id @default(cuid())
+  userId    String
+  groupId   String
+  reason    String?
+  warnedBy  String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+}
+
+model Mute {
+  id        String    @id @default(cuid())
+  userId    String
+  groupId   String
+  mutedBy   String
+  reason    String?
+  mutedAt   DateTime  @default(now())
+  expiresAt DateTime?
+  isActive  Boolean   @default(true)
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@unique([userId, groupId, isActive])
+}
+
+model Ban {
+  id       String   @id @default(cuid())
+  userId   String
+  groupId  String
+  bannedBy String
+  reason   String?
+  bannedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@unique([userId, groupId])
+}
+
+model BannedWord {
+  id        String   @id @default(cuid())
+  groupId   String
+  word      String
+  addedBy   String
+  addedAt   DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@unique([groupId, word])
+}
+
+model CommandLog {
+  id        String   @id @default(cuid())
+  command   String
+  userId    String
+  groupId   String
+  success   Boolean
+  errorMsg  String?
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+}
+
+model RateLimit {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  count     Int      @default(1)
+  windowEnd DateTime
+
+  @@index([key])
+}
+
+model BroadcastLog {
+  id         String   @id @default(cuid())
+  message    String
+  sentBy     String
+  groupsSent Int
+  createdAt  DateTime @default(now())
+}
